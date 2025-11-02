@@ -1,0 +1,82 @@
+const express = require("express");
+const mongoose = require("mongoose");
+
+const app = express();
+app.use(express.json());
+
+// -------------------------------
+// 1) CONNECT TO MONGODB
+// -------------------------------
+mongoose.connect("mongodb://127.0.0.1:27017/ecommerce_catalog", {
+  useNewUrlParser: true,
+  useUnifiedTopology: true,
+})
+.then(() => console.log("✅ MongoDB Connected"))
+.catch(err => console.log(err));
+
+// -------------------------------
+// 2) DEFINE NESTED MONGODB SCHEMAS
+// -------------------------------
+
+// Variant → Different sizes/colors/stock for same product
+const variantSchema = new mongoose.Schema({
+  color: String,
+  size: String,
+  stock: Number,
+  price: Number
+});
+
+// Product → Belongs to a category and contains variants
+const productSchema = new mongoose.Schema({
+  name: String,
+  description: String,
+  basePrice: Number,
+  variants: [variantSchema]
+});
+
+// Category → Contains list of products
+const categorySchema = new mongoose.Schema({
+  categoryName: String,
+  products: [productSchema]
+});
+
+// Model
+const Category = mongoose.model("Category", categorySchema);
+
+// -------------------------------
+// 3) API ROUTES
+// -------------------------------
+
+// Add a new category
+app.post("/category", async (req, res) => {
+  const data = await Category.create(req.body);
+  res.json({ message: "✅ Category added successfully", data });
+});
+
+// Add product to category
+app.post("/category/:catId/product", async (req, res) => {
+  const category = await Category.findById(req.params.catId);
+  category.products.push(req.body);
+  await category.save();
+  res.json({ message: "✅ Product added successfully", category });
+});
+
+// Add variant to product
+app.post("/category/:catId/product/:prodId/variant", async (req, res) => {
+  const category = await Category.findById(req.params.catId);
+  const product = category.products.id(req.params.prodId);
+  product.variants.push(req.body);
+  await category.save();
+  res.json({ message: "✅ Variant added successfully", category });
+});
+
+// View full catalog
+app.get("/catalog", async (req, res) => {
+  const catalog = await Category.find();
+  res.json(catalog);
+});
+
+// -------------------------------
+// 4) START SERVER
+// -------------------------------
+app.listen(3000, () => console.log("🚀 Server running: http://localhost:3000"));
